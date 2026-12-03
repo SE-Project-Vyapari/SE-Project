@@ -113,8 +113,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     const exact = Number(totalAmount.toFixed(2));
     const round100 = Math.ceil(totalAmount / 100) * 100;
     const round500 = Math.ceil(totalAmount / 500) * 500;
-    const round2000 = Math.ceil(totalAmount / 2000) * 2000;
-    return Array.from(new Set([exact, round100, round500, round2000])).filter(v => v >= exact);
+    const round1000 = Math.ceil(totalAmount / 1000) * 1000;
+    return Array.from(new Set([exact, round100, round500, round1000])).filter(v => v >= exact);
   }, [totalAmount]);
 
   const handleConfirm = (e: React.FormEvent) => {

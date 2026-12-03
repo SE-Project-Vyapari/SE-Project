@@ -39,7 +39,8 @@ export function seedDatabase() {
     { name: 'California Almonds (500g)', category: 'Dry Fruits', price: 450, cost: 360, barcode: '8901058851296' },
     { name: 'Whole Cashews (500g)', category: 'Dry Fruits', price: 520, cost: 410, barcode: undefined }, // Missing barcode
     { name: 'Pure Cow Ghee (1L)', category: 'Dairy & Ghee', price: 650, cost: 510, barcode: 'BAD!!CODE#99' }, // Intentionally malformed barcode
-    { name: 'Stainless Steel Kadhai', category: 'Cookware', price: 850, cost: 600, barcode: '8901058851302' } // Valid barcode, 0 stock
+    { name: 'Stainless Steel Kadhai', category: 'Cookware', price: 850, cost: 600, barcode: '8901058851302' }, // Valid barcode, 0 stock
+    { name: 'Poha (1kg)', category: 'Grains & Staples', price: 70, cost: 52, barcode: '8901058000054' } // Valid EAN-13 barcode for demo
   ];
 
   const products = productCatalogue.map((p, i) => ({

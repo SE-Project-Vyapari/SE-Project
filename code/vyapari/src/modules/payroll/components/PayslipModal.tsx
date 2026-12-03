@@ -73,6 +73,12 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({
   const formattedMonth = monthDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
   const handlePrint = () => {
+    document.body.classList.add('vy-printing-payslip');
+    const cleanup = () => {
+      document.body.classList.remove('vy-printing-payslip');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
     window.print();
   };
 
