@@ -1,0 +1,450 @@
+\documentclass{tietreport}
+
+% Import images
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{placeins}
+
+%% ==================================================
+%% CUSTOMIZE THESE FIELDS FOR YOUR PROJECT
+%% ==================================================
+
+% Course/Lab header
+\TitlePageHeader{%
+  UCS503P - Software Engineering%
+}
+
+% Main project title
+\ProjectTitle{%
+  Vyapari%
+}
+
+% Subtitle or project description
+\ProjectSubTitle{%
+  A Unified ERP Platform for Retail and
+Wholesale Businesses%
+}
+
+% Student information (up to 4 students)
+\author{%
+  \texttt{1024030169} Nandini Garg \\
+  \texttt{1024030166} Vanshika \\
+  \texttt{1024030163} Vanshika \\
+}
+
+% Group number, degree, year, program
+\TitlePageSubText{%
+  Group: \texttt{3C16} BE Third Year, COE%
+}
+
+% Faculty advisor/guide name
+\AdvisorName{%
+   Miss Paramveer Kaur%
+}
+
+% Evaluation period and department info
+\TitlePageFooterText{{%
+    \large Mid-Semester Evaluation \\[0.2cm]
+    \bfseries Computer Science and Engineering
+    Department%
+  } \\[0.15cm]
+  Thapar Institute of Engineering and Technology,
+  Patiala%
+}
+
+%% ==================================================
+
+\begin{document}
+
+% Generate title page
+\maketitle
+
+% Table of contents (auto-generated from chapters)
+\tableofcontents
+
+% ===== CHAPTER 1: INTRODUCTION =====
+
+\chapter{Introduction}
+
+\section{Background and Context}
+
+Small and medium retail and wholesale businesses in India typically run their daily operations across several disconnected tools: a billing counter or register for sales, handwritten or spreadsheet stock records, a separate set of accounts for income and expenses, paper attendance and manual salary calculation for staff, and phone calls or chat messages for customer follow-up. Each of these records is maintained separately, so a single sale has to be reflected by hand in stock, in the accounts, and in the customer's history. This is slow, error-prone, and gives the owner no single, current view of the business.
+
+Vyapari is an integrated, web-based ERP (Enterprise Resource Planning) platform for such businesses. Its guiding idea is ``one business, one system'': inventory, sales, invoicing, finance, customers, employees, payroll, analytics, and communication are built on one shared data model, so that an event in one module (for example, a completed sale) automatically updates every other module that depends on it (stock, invoice, ledger, customer history, dashboards, and notifications).
+
+The system is designed around the workflow of an Indian retailer or wholesaler. It supports GST invoicing with GSTIN and HSN details, Indian payment methods (Cash, UPI, Card and Credit at the counter, and Bank Transfer when settling invoices), amounts in Indian Rupees with Indian digit grouping, multiple outlets under one business, and four user roles (Owner, Manager, Cashier, and Accountant) with different levels of access. On top of the transactional core, Vyapari adds decision-support features: demand forecasting and reorder suggestions, RFM-based customer churn risk, cash-flow projection, a business-data assistant, and automated WhatsApp/SMS-style notifications.
+
+The intelligence features use simple, explainable methods (moving-average forecasts, an RFM churn score, and a fixed-intent assistant) and are labelled as predictions or suggestions. Vyapari is a front-end prototype: a mock service layer simulates the backend, WhatsApp/SMS delivery is simulated, and a synthetic dataset for a sample business, ``Vyapari Superstore'' (three outlets), is generated for demonstration and evaluation.
+
+\subsection{Problem Statement}
+
+Small businesses today manage operations through scattered tools and manual effort. Specifically:
+
+\begin{itemize}
+\item Sales, stock, invoices, and accounts are recorded separately. A single sale must be re-entered or reconciled in several places, which takes time and leads to mismatches between stock levels, invoices, and ledger balances.
+\item Stock problems are noticed late. Owners find out about low stock or stock-outs after a customer has been turned away, and have no demand-based estimate of how much to reorder. Overstocking goes unnoticed in the same way.
+\item Outstanding payments and overdue invoices are tracked manually, which makes it hard to know how much money is owed and by whom.
+\item Customers who stop buying, or who stop buying a particular product, are not detected until the loss is visible in sales. There is no systematic way to identify at-risk customers or to follow up with them.
+\item Employee attendance and salary are handled manually, so salary deductions are difficult to trace back to attendance records.
+\item Customer and staff communication (stock alerts, order-ready messages, retention reminders) is manual and inconsistent, and does not respect whether a customer has agreed to receive messages.
+\item Owners lack a single, consistent view of sales, profit, receivables, and stock health, and different records often show different numbers for the same quantity.
+\item Staff with different responsibilities (cashier, manager, accountant) need different levels of access, for example a cashier should not see cost prices or salaries.
+\end{itemize}
+
+Vyapari addresses these problems by combining point-of-sale billing, inventory, orders, invoicing, customer management, finance, payroll, analytics, forecasting, an assistant, and notifications in one role-aware system with a single source of truth.
+
+\section{Project Objectives}
+
+\begin{enumerate}
+
+\item \textbf{Objective 1: Unified transactional core.} Develop a POS workflow that automatically creates the sale, order, GST invoice, inventory update, and ledger entry, with a target median Time-to-Invoice (TTI) of $\leq$ 5 seconds.
+
+\item \textbf{Objective 2: Multi-outlet inventory control.} Manage inventory across outlets with stock status tracking, movement history, transfers, and barcode scanning.
+
+\item \textbf{Objective 3: Customer relationship and retention intelligence.} Maintain customer profiles with purchase history and lifetime value, and identify customer--product churn risk using an explainable RFM-based score.
+
+\item \textbf{Objective 4: Finance and workforce management.} Provide finance, employee, attendance, and payroll management with attendance-based deductions and exportable GST reports.
+
+\item \textbf{Objective 5: Decision support and communication.} Provide analytics, demand forecasting, reorder suggestions, cash-flow projection, a business assistant, and simulated WhatsApp/SMS notifications with customer opt-in, along with an in-app evaluation panel.
+
+\end{enumerate}
+
+These objectives are SMART and map directly to Vyapari's modules, measurable system metrics, and the identified business problems.
+
+\section{Time-to-value}
+
+Development of Vyapari prioritised the core sale-to-invoice loop, because every other module reads from or writes to it. Work proceeded in the following order.
+
+\begin{itemize}
+\item \textbf{Foundation first.} The design system (colour, typography, spacing, and a reusable component library) and the data model with the mock service layer, event bus, and core business logic were built before any feature screen, so that all modules share one source of truth.
+\item \textbf{Access and shell.} Authentication, the onboarding wizard, and the application shell with role-based navigation and global search were built next, so every later module is mounted inside a role-aware frame.
+\item \textbf{Core transactional workflow.} The Overview dashboard, Sales/POS, Inventory, Orders, and Invoices followed. A single POS sale updates stock, creates the order and invoice, and posts to the ledger, which delivered the primary business value early. TTI is measured on this workflow.
+\item \textbf{Relationships and finance.} Customer management and churn intelligence, Finance, Employees and Attendance, and Payroll were built next, consuming the data produced by the core workflow.
+\item \textbf{Intelligence and automation.} Analytics, Forecasting, the business-data assistant, and Notifications with simulated WhatsApp/SMS messaging were built on top of the accumulated data and events.
+\item \textbf{Scanning, reporting, and administration.} Barcode scanning, Reports (including the GST summary), and Settings with role permissions completed the functional scope.
+\item \textbf{Data, integration, and quality.} The synthetic dataset was expanded to three outlets, 60 products, 50 customers, 32 employees, and around 280 orders. A cross-module integration pass, a responsive and accessibility pass, a UI/UX consistency pass, and the evaluation panel closed the work.
+\end{itemize}
+
+The integration pass was validated against a demo journey: log in as Owner, open the Overview, notice a low-stock item, open Inventory and the product detail, check the forecast and reorder suggestion, open POS, scan or add the product, complete the sale, and then confirm that inventory, invoice, ledger, dashboard, customer purchase history, churn score, notifications, and Analytics all reflect the sale without a page refresh.
+
+% ===== CHAPTER 2: METHODOLOGY & DESIGN =====
+
+\chapter{Methodology and Design}
+
+\section{System Architecture}
+
+Vyapari follows a modular, layered, single-page web architecture. The layers are kept separate so that each can be developed and tested independently, and so that the mock service layer can later be replaced by a real backend without changing the user interface.
+
+\subsection{High-Level Design}
+
+At a high level, a React and TypeScript front end communicates with a service layer that exposes asynchronous functions modelled on a real API (for example, recording a sale, adjusting stock, or marking an invoice paid). Each call returns a Promise and simulates a short network delay, so that loading states behave realistically. The service layer reads and writes a central store that is the single source of truth for all entities. Business rules (sale recording, churn scoring, forecasting, and payroll computation) are implemented once in this layer, and shared calculations such as stock status, low-stock counts, and outstanding totals live in one selectors file, so every module that shows the same quantity computes it through the same function.
+
+The architecture has the following layers.
+
+\begin{itemize}
+\item \textbf{Presentation layer:} React pages for each module, mounted inside a shared application shell (sidebar, top bar with notifications, and global search), built on a common design system and UI component library.
+\item \textbf{Access-control layer:} a single permissions configuration maps every navigation item to the roles allowed to see it. A route guard shows a ``Not authorized'' page when a user opens a link outside their role, even by typing the URL directly.
+\item \textbf{Service and business-logic layer:} mock API functions and core logic such as \texttt{recordSale()}, \texttt{markInvoicePaid()}, \texttt{computeChurnScore()}, the demand forecast, and the payroll computation, together with shared selectors.
+\item \textbf{Data layer:} the central store holding all entities, saved to the browser's local storage so that data survives a page reload. On first launch it is populated by a generator that creates the synthetic dataset through the same service functions, so that the generated data is internally consistent.
+\item \textbf{Event layer:} an internal event bus. Actions such as completing a sale, stock falling below its reorder level, and order status changes publish events, and the Notifications module subscribes to them.
+\item \textbf{Simulated external services:} a mock messaging service simulates WhatsApp/SMS delivery, and the browser camera is used for barcode scanning, with a ``Simulate scan'' fallback when no camera is available.
+\end{itemize}
+
+The actors interacting with the system are the four user roles:
+
+\begin{itemize}
+\item \textbf{Owner:} has access to all modules, including finance, payroll (including approval), settings, user and role management, and the evaluation panel.
+\item \textbf{Manager:} works with sales, inventory, orders, invoices, customers, churn insights, finance, analytics, forecasting, the assistant, notifications, employees, reports, and settings. Payroll is not accessible.
+\item \textbf{Cashier (Staff):} uses the Overview, POS, orders, inventory, invoices, and customers. Cost price and stock value are hidden, and finance and payroll are not accessible.
+\item \textbf{Accountant:} works with invoices, finance, payroll, employees, and reports. POS is not accessible.
+\end{itemize}
+
+Simulated WhatsApp/SMS messages are produced by a mock messaging service and addressed to customers or to the Owner and Manager. Customers do not log in to the system.
+
+\subsubsection*{Activity Diagram}
+
+Figure~\ref{fig:activity} traces the end-to-end sale workflow through Vyapari across four swimlanes (User, Frontend, Service Layer, and Event Bus with Notifications), from login through completing a POS sale to the stock update, invoice, ledger entry, and low-stock alert.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_activity_diagram.png}
+\caption{Vyapari activity diagram}
+\label{fig:activity}
+\end{figure}
+\FloatBarrier
+
+\subsubsection*{Use Case Diagram}
+
+Figure~\ref{fig:usecase} shows the use case diagram for Vyapari, covering the Cashier, Manager, Accountant, and Owner actors and the external actors the system depends on.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_usecase_diagram.png}
+\caption{Vyapari use case diagram}
+\label{fig:usecase}
+\end{figure}
+\FloatBarrier
+
+\subsubsection*{Use Case Specifications}
+
+Figures~\ref{fig:uc01} to~\ref{fig:uc12} give the specification for each of the twelve main use cases, listing the actors, preconditions, main flow, alternative flows, and postconditions.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc01_login_specification.png}
+\caption{UC01: Login}
+\label{fig:uc01}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc02_process_sale_specification.png}
+\caption{UC02: Process Sale}
+\label{fig:uc02}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc03_manage_inventory_specification.png}
+\caption{UC03: Manage Inventory}
+\label{fig:uc03}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc04_manage_orders_specification.png}
+\caption{UC04: Manage Orders}
+\label{fig:uc04}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc05_manage_invoices_specification.png}
+\caption{UC05: Manage Invoices}
+\label{fig:uc05}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc06_manage_customers_specification.png}
+\caption{UC06: Manage Customers}
+\label{fig:uc06}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc07_churn_insights_specification.png}
+\caption{UC07: Churn Insights}
+\label{fig:uc07}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc08_manage_finance_specification.png}
+\caption{UC08: Manage Finance}
+\label{fig:uc08}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc09_run_payroll_specification.png}
+\caption{UC09: Run Payroll}
+\label{fig:uc09}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc10_demand_forecast_specification.png}
+\caption{UC10: Demand Forecast}
+\label{fig:uc10}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc11_ai_assistant_specification.png}
+\caption{UC11: AI Assistant}
+\label{fig:uc11}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_uc12_notifications_specification.png}
+\caption{UC12: Notifications}
+\label{fig:uc12}
+\end{figure}
+\FloatBarrier
+
+\subsubsection*{Sequence Diagram}
+
+Figure~\ref{fig:sequence} presents the sequence diagram for a typical session, covering login, a POS sale with an automatic low-stock alert, and the Owner checking the updated dashboard.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_sequence_diagram.png}
+\caption{Vyapari sequence diagram}
+\label{fig:sequence}
+\end{figure}
+\FloatBarrier
+
+\subsubsection*{Class Diagram}
+
+Figure~\ref{fig:class} shows the UML class diagram for Vyapari, a simplified view of the data model with 21 classes (including User, Business, Outlet, Product, InventoryRecord, Customer, Order, Sale, Invoice, LedgerEntry, Employee, PayrollRun, and Notification) along with their attributes, operations, and relationships.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{vyapari_class_diagram.png}
+\caption{Vyapari UML class diagram}
+\label{fig:class}
+\end{figure}
+\FloatBarrier
+
+\subsection{Technical Stack}
+
+\begin{itemize}
+\item \textbf{Framework/Language:} React 19 with TypeScript and Vite. React Router v7 handles routing. Application data is held in a custom central store accessed through a \texttt{useStore} hook, and React Context holds the logged-in user. oxlint, Prettier, and strict TypeScript support code quality.
+\item \textbf{Data and Backend:} No database or server is used. A mock asynchronous service layer with simulated latency works on the central store, which is saved to browser local storage, and an internal event bus connects the modules.
+\item \textbf{Intelligence:} TypeScript-based RFM churn scoring, moving-average/exponential-smoothing forecasting, cash-flow projection, and keyword/pattern-based assistant intent matching. No external ML or LLM service is used.
+\item \textbf{Visualisation and UI:} Recharts for charts, Lucide for icons, and a custom design system with reusable UI components (buttons, inputs, selects, cards, tables, and modals) and shared design tokens.
+\item \textbf{Documents:} Invoices can be downloaded as PDF, and reports can be printed or exported as CSV.
+\item \textbf{Messaging:} Mock WhatsApp/SMS service that simulates delivery states; no real provider is connected.
+\end{itemize}
+
+% ===== IMPLEMENTATION DETAILS =====
+
+\section{Implementation Details}
+
+\subsection{Module 1: Core Functionality}
+
+The core of Vyapari connects Sales/POS, Inventory, Orders, and Invoices, with results reflected on the Overview dashboard.
+
+\paragraph{Sales / Point of Sale.} The POS supports product search by name, SKU, or barcode, category filters, barcode scanning, cart management, customer selection (including adding a new customer), and keyboard shortcuts. Prices are GST-inclusive: the cart shows the GST contained in the total, using a rate derived from the product category. Checkout opens a payment step for Cash (with amount tendered and change due), UPI (with a QR code and reference), Card (with card reference), or Credit (only when a customer is selected). Stock shortages are blocked and duplicate submissions are prevented during processing. When a sale completes, the following chain runs:
+
+\begin{center}
+Cart $\rightarrow$ Payment $\rightarrow$ \texttt{recordSale()} $\rightarrow$ Sale + Order (Completed) + Invoice $\rightarrow$ Inventory Decrement + Stock Movement $\rightarrow$ Payment Record + Ledger Entry $\rightarrow$ Audit Event $\rightarrow$ Events Published
+\end{center}
+
+Cash, UPI, and Card sales produce a paid invoice, a payment record, and a ledger entry. Credit sales produce an unpaid invoice with a due date taken from the invoice settings and raise the customer's outstanding balance; the ledger entry is posted when the invoice is settled. The success screen shows the processing time, invoice details, change due, and invoice actions (view, print, download PDF, and simulated sending), or starts a new sale.
+
+\paragraph{Inventory.} Inventory is maintained per product and outlet with SKU, barcode, category, cost and selling price, reorder level, and quantity. Stock is classified as Out of Stock, Critical, Low Stock, Healthy, or Overstock using one shared rule. Stock adjustments ask for confirmation before saving, and transfers between outlets are tracked until marked received. Each product has a detail page with stock by outlet, movement history, and a demand forecast. Adding a product creates zero-stock records for the business's other outlets. Cashiers cannot view cost price or stock value.
+
+\paragraph{Orders.} Orders progress through Pending, Confirmed, Processing, Ready, and Completed, with cancellation and return support. POS sales automatically create completed orders, while manual orders can also be created with line items. Each order keeps a status timeline, and a notification is shown when an order becomes Ready.
+
+\paragraph{Invoices.} Each sale generates an Indian GST invoice containing business details, GSTIN, customer details, HSN codes, items, CGST/SGST breakdown, payment details, and balance due. Invoices support Paid, Unpaid, Overdue, Partially Paid, and Cancelled statuses, can be filtered, printed, previewed, and downloaded as PDF, and can be settled fully or partly by Cash, UPI, Card, or Bank Transfer. Settlement updates the ledger and the customer's outstanding balance.
+
+\paragraph{Overview Dashboard.} The dashboard displays today's revenue, orders, gross profit, low-stock items, and outstanding payments with comparison against yesterday, along with the sales trend, inventory health, an action centre, and recent activity. Values are derived from the central store through shared selectors to keep them consistent with other modules.
+
+\subsection{Module 2: Secondary Features}
+
+Beyond the core loop, several supporting modules complete the platform:
+
+\begin{itemize}
+
+\item \textbf{Authentication, Onboarding, and Roles:} Provides email and demo login, an onboarding wizard, role-based navigation for Owner, Manager, Cashier, and Accountant, unauthorized-page protection, and global search using \texttt{Ctrl+K}.
+
+\item \textbf{Customer Management (CRM):} Maintains Retail/Wholesale customers with total spend, outstanding balance, loyalty tier, churn risk, orders, purchase history, preferred products, follow-ups, and message opt-in.
+
+\item \textbf{Customer Churn Intelligence:} Calculates customer--product churn risk using purchase history and repurchase intervals. Scores range from 0--100 and are classified as High, Medium, or Low, with explanations and revenue-at-risk information. Insufficient history is reported as such, and results are labelled as Predictions or Suggestions.
+
+\item \textbf{Finance:} Provides revenue, expenses, gross and net profit, payables, cash position, revenue-versus-expense and profit charts, a ledger with running balance, date presets, filtering, and CSV export. Expenses and other income can be recorded, and sales, invoice payments, and payroll update the ledger automatically.
+
+\item \textbf{Employees, Attendance, and Payroll:} Manages employee records (with editing), attendance with check-in/out and bulk marking, leave, salary structures, and attendance-based deductions. Payroll runs follow Draft, Calculated, Approved, and Paid; marking a run paid posts the salary expense to Finance. Payslips can be printed.
+
+\item \textbf{Analytics and Reports:} Provides Sales, Product, Customer, and Financial analytics with filters and period comparison. Reports cover Sales, Inventory, Profit and Loss, Customer, Outstanding Payments, Employee Attendance, Payroll, and Tax/GST, with CSV export and printing.
+
+\item \textbf{Forecasting:} Forecasts product demand using moving average or exponential smoothing and provides reorder suggestions with confidence levels that users can accept or reject. Cash-flow projections and forecast-versus-actual tracking are provided.
+
+\item \textbf{Business Assistant:} Provides fixed-intent answers for sales summaries, low stock, reorder suggestions, order status, at-risk customers, expenses, unpaid invoices, and FAQs. Responses use structured cards and tables, unmatched queries receive a capabilities answer, and all queries are logged.
+
+\item \textbf{Notifications and Messaging Automation:} Provides an in-app notification centre and a bell menu with unread counts. Automation rules cover events such as low stock, order ready, and customer retention, and a message log shows simulated WhatsApp/SMS delivery states. Messages are skipped when customers have not opted in.
+
+\item \textbf{Barcode Scanning:} Barcode scanning is available in POS and Inventory, with a ``Simulate scan'' fallback when no camera is available. Valid scans add or open the product, invalid codes fall back to manual search, and repeated scans increase quantity. Scan-based and manual billing times are recorded.
+
+\item \textbf{Settings:} Includes business profile, outlets, users and roles, GST/tax defaults, invoice settings (prefix and default due days), notifications, barcode settings, security, integrations, and demo data. WhatsApp, SMS, and payment gateways are simulated.
+
+\item \textbf{Synthetic Dataset and Evaluation Panel:} A generator creates a consistent dataset with three outlets, seven users, 32 employees, 60 products, 50 customers, and around 280 orders with invoices, payments, expenses, attendance, and payroll. Edge cases include every order and invoice status, different stock states, opted-out customers, and returns. The evaluation panel, opened from the POS screen, reports Time-to-Invoice, scan-to-bill time, and the other logged metrics.
+
+\item \textbf{Responsive Design, Accessibility, and UI Consistency:} Layouts adapt to desktop, laptop, tablet, and mobile, with a slide-in navigation drawer and a bottom cart sheet on phones. A shared set of design tokens and components gives consistent buttons, inputs, cards, tables, and hover, focus, and disabled states across all modules. Accessibility work includes keyboard navigation, visible focus indicators, semantic HTML, labelled controls, and darker brand colours for better contrast.
+
+\end{itemize}
+
+% ===== CHAPTER 3: RESULTS & EVALUATION =====
+
+\chapter{Results and Evaluation}
+
+\section{Testing Methodology}
+
+Testing has been manual and was done after each implementation step and again on the integrated application.
+
+\begin{itemize}
+  \item \textbf{Unit Testing:} Automated unit tests have not been written. Each module was checked against the acceptance criteria written for its step, for example that a sale reduces stock and that a risk score matches its listed factors.
+  \item \textbf{Integration Testing:} The integrated application was tested end to end in the browser. Sales were completed with each payment method and the order, invoice, payment record, stock level, and ledger entry were checked. A credit sale was settled from the invoice page and the customer balance and ledger were checked. Stock adjustment, transfer and receipt, the full order status flow, customer, expense and income entry, employee creation and editing, bulk attendance, a complete payroll run, all eight reports, CSV and PDF export, the assistant, and the notification centre were also exercised. No console errors were observed.
+  \item \textbf{Build and Static Checks:} The project passes strict TypeScript checking and the production build, and the linter reports no errors.
+  \item \textbf{Role and Responsive Testing:} Each role was logged in to confirm its navigation and that blocked pages cannot be opened by URL. All pages were checked at phone, tablet, and desktop widths for overflow and layout problems.
+\end{itemize}
+
+\section{Performance Metrics}
+
+Table~\ref{tab:performance} lists the evaluation metrics from the project proposal and their current status. The application now logs the data for each metric, but a formal measurement run has not been done, so no measured values are reported here.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+  \hline
+  \textbf{Metric} & \textbf{Target} & \textbf{Status} \\
+  \hline
+  Time-to-invoice & median $\leq 5$ s & Logged per sale; to be measured \\
+  \hline
+  Forecast usefulness & Suggestions accepted & Accept/reject logged \\
+  \hline
+  Chatbot resolution & Answered without escalation & Queries logged \\
+  \hline
+  Notification reliability & Messages delivered & Delivery states logged \\
+  \hline
+  Stock accuracy & Match with physical count & Pending \\
+  \hline
+  Scan-to-bill speed & Faster than manual entry & Logged; to be measured \\
+  \hline
+\end{tabular}
+\caption{Evaluation Metrics and Current Status}
+\label{tab:performance}
+\end{table}
+
+\section{Analysis}
+
+\begin{itemize}
+  \item \textbf{Objectives:} All planned modules are built and work together, including barcode scanning, reports, settings, the full synthetic dataset, and the evaluation panel. The main sale-to-invoice-to-finance flow works for every payment method.
+  \item \textbf{Challenges:} Keeping many modules consistent with each other, so that a change in one place (such as a sale) is reflected correctly everywhere else. Defining a single tax model was one example: the POS and the invoice pages originally calculated GST differently, and both now use one shared, GST-inclusive rule.
+  \item \textbf{Resolution:} All business logic and shared calculations are kept in one service layer and one selectors file, and each feature has its own module folder. This keeps the modules independent while the numbers stay consistent across pages.
+  \item \textbf{Known issues:} Integration testing found three remaining gaps. The Finance revenue-versus-expenses chart leaves out invoice settlement payments that the revenue total includes. The assistant's low-stock answer totals stock across outlets, so it can disagree with the dashboard's per-outlet count. A barcode label component has been built but is not yet linked from any screen.
+\end{itemize}
+
+% ===== CHAPTER 4: CONCLUSION =====
+
+\chapter{Conclusion}
+
+\section{Summary of Work}
+
+The objective of this project was to build Vyapari as one integrated web-based ERP prototype for retail and wholesale businesses, replacing separate tools for billing, stock, accounts, customers and staff. All planned modules are now in place: POS, Inventory, Orders, Invoices, CRM and churn insights, Finance, Employees, Attendance and Payroll, Analytics, Forecasting, Reports, the AI Assistant, Notifications, barcode scanning, and Settings. Together they support the full chain from Inventory to Sales, Invoice, Finance and Analytics, on a synthetic dataset large enough to exercise every status and chart.
+
+\section{Key Findings}
+
+\begin{itemize}
+  \item \textbf{Finding 1:} A single sale updates the whole system. Completing a sale in the POS creates the order and invoice, reduces stock, records the payment, posts a ledger entry and records timestamps, so the other modules stay consistent and time-to-invoice can be measured.
+  \item \textbf{Finding 2:} Keeping all business logic in one service layer, with shared selectors and each feature in its own module folder, lets modules share data and events without being tangled together. Where two modules computed the same figure separately, end-to-end testing exposed the difference.
+  \item \textbf{Finding 3:} Predictive features are safe to use when presented as suggestions. Churn scores use transparent RFM-based logic with an explanation, forecasts use simple moving-average methods, no purchase order is placed automatically, and messages are sent only to opted-in customers.
+\end{itemize}
+
+\section{Future Work and Recommendations}
+
+\begin{enumerate}
+  \item Fix the three known consistency gaps: include settlement payments in the Finance chart, align the assistant's low-stock rule with the dashboard, and link barcode label printing from Inventory
+  \item Run the formal measurement of time-to-invoice, scan-to-bill time, forecast acceptance, chatbot resolution, and notification delivery, and report the results
+  \item Add automated unit tests for the core business rules (sale recording, GST, payroll, churn scoring, and forecasting)
+  \item Replace the mock messaging, assistant and data services with real integrations and a backend database
+\end{enumerate}
+
+\section{Final Remarks}
+
+This work showed that a unified ERP is mainly an integration problem: individual screens matter less than how each action flows into the other modules. The prototype now supports a realistic business journey across every module. The remaining work is about measuring that integration and closing the few gaps that testing found, rather than adding new features.
+
+\end{document}
