@@ -23,6 +23,7 @@ import { formatINR } from '../../utils/format';
 import { mockApi, computeAttendancePayrollDeduction } from '../../services/mockApi';
 import { CheckInOutModal } from './components/CheckInOutModal';
 import { ApplyLeaveModal } from './components/ApplyLeaveModal';
+import { EditEmployeeModal } from './components/EditEmployeeModal';
 import type { AttendanceRecord } from '../../types';
 import styles from './styles/employees.module.css';
 
@@ -42,6 +43,7 @@ export const EmployeeDetail: React.FC = () => {
   // Modals
   const [checkInModalOpen, setCheckInModalOpen] = useState(false);
   const [applyLeaveModalOpen, setApplyLeaveModalOpen] = useState(false);
+  const [editEmployeeModalOpen, setEditEmployeeModalOpen] = useState(false);
   const [selectedAttendanceRecord, setSelectedAttendanceRecord] = useState<AttendanceRecord | undefined>(undefined);
   const [selectedDateForModal, setSelectedDateForModal] = useState<string | undefined>(undefined);
 
@@ -226,6 +228,27 @@ export const EmployeeDetail: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {canViewSalary && (
+              <button
+                onClick={() => setEditEmployeeModalOpen(true)}
+                style={{
+                  padding: '6px 12px',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--color-surface)',
+                  color: 'var(--color-text)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
+                <Edit2 size={14} /> Edit Details
+              </button>
+            )}
+
             <button
               onClick={handleToggleStatus}
               style={{
@@ -575,24 +598,44 @@ export const EmployeeDetail: React.FC = () => {
 
                   {/* Banking & Statutory column */}
                   <div className={styles.salaryList}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-muted-text)', textTransform: 'uppercase' }}>
-                      Bank & Statutory Information
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-muted-text)', textTransform: 'uppercase' }}>
+                        Bank & Statutory Information
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditEmployeeModalOpen(true)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--color-primary)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: 0
+                        }}
+                      >
+                        <Edit2 size={12} /> Edit
+                      </button>
                     </div>
                     <div className={styles.salaryRow}>
                       <span>PAN Number</span>
-                      <strong>{employee.panNumber || 'ABCDE1234F'}</strong>
+                      <strong>{employee.panNumber || '—'}</strong>
                     </div>
                     <div className={styles.salaryRow}>
                       <span>Bank Account Number</span>
-                      <strong>{employee.bankDetails?.accountNo || '918273645100'}</strong>
+                      <strong>{employee.bankDetails?.accountNo || '—'}</strong>
                     </div>
                     <div className={styles.salaryRow}>
                       <span>Bank & Branch</span>
-                      <strong>{employee.bankDetails?.bankName || 'HDFC Bank, Connaught Place'}</strong>
+                      <strong>{employee.bankDetails?.bankName || '—'}</strong>
                     </div>
                     <div className={styles.salaryRow}>
                       <span>IFSC Code</span>
-                      <strong>{employee.bankDetails?.ifsc || 'HDFC0001234'}</strong>
+                      <strong>{employee.bankDetails?.ifsc || '—'}</strong>
                     </div>
                   </div>
                 </div>
@@ -814,6 +857,13 @@ export const EmployeeDetail: React.FC = () => {
         isOpen={applyLeaveModalOpen}
         onClose={() => setApplyLeaveModalOpen(false)}
         employeeId={employee.id}
+      />
+
+      {/* Edit Employee Modal */}
+      <EditEmployeeModal
+        isOpen={editEmployeeModalOpen}
+        onClose={() => setEditEmployeeModalOpen(false)}
+        employee={employee}
       />
     </div>
   );
