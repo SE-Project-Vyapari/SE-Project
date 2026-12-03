@@ -1,4 +1,5 @@
 import { useStore } from '../../../services/store';
+import { useAuth } from '../../../app-shell/auth/AuthContext';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { useNavigate } from 'react-router-dom';
@@ -12,12 +13,25 @@ import {
 
 export const ActionCenter = () => {
   const store = useStore();
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
+  const activeOutletId = currentUser?.outletId;
+
+  const scopedInventory = activeOutletId
+    ? store.inventoryRecords.filter(r => r.outletId === activeOutletId)
+    : store.inventoryRecords;
+  const scopedOrders = activeOutletId
+    ? store.orders.filter(o => o.outletId === activeOutletId)
+    : store.orders;
+  const scopedOrderIds = new Set(scopedOrders.map(o => o.id));
+  const scopedInvoices = activeOutletId
+    ? store.invoices.filter(i => scopedOrderIds.has(i.orderId))
+    : store.invoices;
 
   const actions = [];
 
   // Low Stock (includes critical and out of stock, consistent with BusinessHealth & Inventory)
-  const lowStockCount = getLowStockRecords(store.inventoryRecords).length;
+  const lowStockCount = getLowStockRecords(scopedInventory).length;
   if (lowStockCount > 0) {
     actions.push({
       id: 'low-stock',
@@ -30,7 +44,7 @@ export const ActionCenter = () => {
   }
 
   // Overdue Invoices
-  const overdueCount = getOverdueInvoices(store.invoices).length;
+  const overdueCount = getOverdueInvoices(scopedInvoices).length;
   if (overdueCount > 0) {
     actions.push({
       id: 'overdue-invoices',
@@ -70,11 +84,13 @@ export const ActionCenter = () => {
 
   // Demand Forecast Stock-out Risk (Prompt 16 live wiring)
   const stockoutRiskCount = store.products.filter(p => {
-    const stock = store.inventoryRecords
+    const stock = scopedInventory
       .filter(r => r.productId === p.id)
       .reduce((sum, r) => sum + r.quantity, 0);
     // Recent 14-day velocity
-    const orderItems = store.orderItems.filter(oi => oi.productId === p.id);
+    const orderItems = store.orderItems.filter(
+      oi => oi.productId === p.id && (!activeOutletId || scopedOrderIds.has(oi.orderId))
+    );
     const recentUnits = orderItems.reduce((sum, oi) => sum + oi.quantity, 0);
     const forecast14d = Math.round((recentUnits / 30) * 14);
     return forecast14d > 0 && stock < forecast14d;

@@ -3,6 +3,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useStore } from '../../services/store';
+import { decodeEan13FromRgba } from '../../utils/ean13';
 import { Camera, CameraOff, CheckCircle2, AlertCircle, Search } from 'lucide-react';
 
 export interface ScanFeedback {
@@ -114,9 +115,32 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             }
           }, 350);
         } else {
-          setCameraNote(
-            'Live camera active. Native BarcodeDetector not supported in this browser — use Simulate Scan below.'
-          );
+          // Pure-JS EAN-13 live camera decoder fallback (for Safari / Firefox)
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          scanTimer = setInterval(() => {
+            const vid = videoRef.current;
+            if (!vid || !ctx || vid.readyState < 2 || vid.videoWidth === 0) return;
+            const targetW = Math.min(960, vid.videoWidth);
+            const targetH = Math.round((vid.videoHeight / vid.videoWidth) * targetW);
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+            ctx.drawImage(vid, 0, 0, targetW, targetH);
+            const imgData = ctx.getImageData(0, 0, targetW, targetH);
+            const value = decodeEan13FromRgba(imgData.data, targetW, targetH);
+            if (value) {
+              const now = Date.now();
+              if (
+                value !== lastCameraReadRef.current.code ||
+                now - lastCameraReadRef.current.at > 1800
+              ) {
+                lastCameraReadRef.current = { code: value, at: now };
+                handleDetectedCode(value);
+              }
+            }
+          }, 220);
         }
       } catch (err: any) {
         if (!cancelled) {

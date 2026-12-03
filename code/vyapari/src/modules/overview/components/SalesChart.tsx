@@ -1,17 +1,22 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '../../../services/store';
+import { useAuth } from '../../../app-shell/auth/AuthContext';
 import { Card } from '../../../components/ui/Card';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { subDays, isAfter, format } from 'date-fns';
 
 export const SalesChart = () => {
   const store = useStore();
+  const { currentUser } = useAuth();
+  const activeOutletId = currentUser?.outletId;
   const [range, setRange] = useState(7);
   const [metric, setMetric] = useState<'revenue' | 'orders'>('revenue');
 
   const data = useMemo(() => {
     const cutOff = subDays(new Date(), range);
-    const recentSales = store.sales.filter(s => isAfter(new Date(s.createdAt), cutOff));
+    const recentSales = store.sales.filter(
+      s => isAfter(new Date(s.createdAt), cutOff) && (!activeOutletId || s.outletId === activeOutletId)
+    );
     
     // Group by date
     const grouped = recentSales.reduce((acc, sale) => {
@@ -24,7 +29,7 @@ export const SalesChart = () => {
 
     // If sparse, ensure some empty days exist (simplified for mockup: just render grouped sorted)
     return Object.values(grouped).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [store.sales, range]);
+  }, [store.sales, range, activeOutletId]);
 
   return (
     <Card style={{ padding: 'var(--spacing-24)' }}>

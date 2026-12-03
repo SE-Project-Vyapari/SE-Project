@@ -1,4 +1,5 @@
 import { useStore } from '../../../services/store';
+import { useAuth } from '../../../app-shell/auth/AuthContext';
 import { TrendingUp, TrendingDown, CreditCard, IndianRupee, ShoppingBag, AlertTriangle, ChevronRight } from 'lucide-react';
 import { isToday, isYesterday } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
@@ -7,11 +8,27 @@ import { getLowStockRecords, getOutstandingTotal } from '../../../services/selec
 
 export const BusinessHealth = () => {
   const store = useStore();
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
-  
+  const activeOutletId = currentUser?.outletId;
+
+  // Scope metrics to the active outlet when selected, otherwise all outlets
+  const scopedSales = activeOutletId
+    ? store.sales.filter(s => s.outletId === activeOutletId)
+    : store.sales;
+  const scopedInventory = activeOutletId
+    ? store.inventoryRecords.filter(r => r.outletId === activeOutletId)
+    : store.inventoryRecords;
+  const scopedInvoices = activeOutletId
+    ? (() => {
+        const orderIds = new Set(store.orders.filter(o => o.outletId === activeOutletId).map(o => o.id));
+        return store.invoices.filter(i => orderIds.has(i.orderId));
+      })()
+    : store.invoices;
+
   // Computations
-  const todaySales = store.sales.filter(s => isToday(new Date(s.createdAt)));
-  const yestSales = store.sales.filter(s => isYesterday(new Date(s.createdAt)));
+  const todaySales = scopedSales.filter(s => isToday(new Date(s.createdAt)));
+  const yestSales = scopedSales.filter(s => isYesterday(new Date(s.createdAt)));
   
   const todayRev = todaySales.reduce((sum, s) => sum + s.total, 0);
   const yestRev = yestSales.reduce((sum, s) => sum + s.total, 0);
@@ -39,8 +56,8 @@ export const BusinessHealth = () => {
   const yestGP = computeGrossProfit(yestSales);
   const gpDelta = yestGP === 0 ? 100 : ((todayGP - yestGP) / yestGP) * 100;
 
-  const lowStockCount = getLowStockRecords(store.inventoryRecords).length;
-  const outstandings = getOutstandingTotal(store.invoices);
+  const lowStockCount = getLowStockRecords(scopedInventory).length;
+  const outstandings = getOutstandingTotal(scopedInvoices);
 
   const MetricCard = ({ title, value, delta, icon: Icon, onClick }: any) => {
     const content = (
