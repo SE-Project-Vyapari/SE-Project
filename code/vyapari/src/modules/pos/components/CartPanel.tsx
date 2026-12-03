@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useStore } from '../../../services/store';
+import { getOutletStockQuantity } from '../../../services/selectors';
 import type { CartItem } from '../PosPage';
 import { Button } from '../../../components/ui/Button';
-import { Trash2, UserPlus, CreditCard, Banknote, Smartphone, Minus, Plus } from 'lucide-react';
+import { Trash2, UserPlus, CreditCard, Banknote, Smartphone, Minus, Plus, AlertCircle, X } from 'lucide-react';
 import { Select } from '../../../components/ui/Select';
 import { AddCustomerModal } from '../../crm';
 import { formatINR } from '../../../utils/format';
@@ -10,6 +11,11 @@ import { getGstRate, gstIncludedIn } from '../../../utils/gst';
 
 interface CartPanelProps {
   cart: CartItem[];
+  outletId: string;
+  outletName?: string;
+  stockNotice?: { type: 'warning' | 'error'; message: string } | null;
+  onDismissStockNotice?: () => void;
+  onStockError?: (message: string) => void;
   onUpdateCart: (id: string, updates: Partial<CartItem>) => void;
   onRemoveFromCart: (id: string) => void;
   customerId: string | undefined;
@@ -22,7 +28,7 @@ interface CartPanelProps {
 }
 
 export const CartPanel: React.FC<CartPanelProps> = ({
-  cart, onUpdateCart, onRemoveFromCart, customerId, setCustomerId, paymentMethod, setPaymentMethod, onCheckout, isProcessing, onClear
+  cart, outletId, outletName, stockNotice, onDismissStockNotice, onStockError, onUpdateCart, onRemoveFromCart, customerId, setCustomerId, paymentMethod, setPaymentMethod, onCheckout, isProcessing, onClear
 }) => {
   const store = useStore();
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
@@ -45,18 +51,25 @@ export const CartPanel: React.FC<CartPanelProps> = ({
   const handleQtyChange = (productId: string, currentQty: number, change: number) => {
     const newQty = currentQty + change;
     if (newQty < 1) {
+      onDismissStockNotice?.();
       onRemoveFromCart(productId);
       return;
     }
-    
-    // Check inventory
+
+    // Check inventory for the active outlet
     const p = store.products.find(p => p.id === productId);
-    const inv = store.inventoryRecords.find(r => r.productId === productId);
-    if (inv && newQty > inv.quantity) {
-      alert(`Only ${inv.quantity} in stock for ${p?.name}`);
+    const available = getOutletStockQuantity(store.inventoryRecords, productId, outletId);
+    if (newQty > available) {
+      const msg = `Only ${available} in stock for ${p?.name || 'this item'}${outletName ? ` at ${outletName}` : ''}.`;
+      if (onStockError) {
+        onStockError(msg);
+      } else {
+        alert(msg);
+      }
       return;
     }
-    
+
+    onDismissStockNotice?.();
     onUpdateCart(productId, { quantity: newQty });
   };
 
@@ -89,6 +102,40 @@ export const CartPanel: React.FC<CartPanelProps> = ({
         />
       )}
 
+      {stockNotice && (
+        <div
+          role="alert"
+          style={{
+            margin: '12px 16px 0',
+            padding: '10px 12px',
+            borderRadius: 8,
+            border: `1px solid ${stockNotice.type === 'error' ? 'var(--color-danger)' : 'var(--color-warning)'}`,
+            backgroundColor: stockNotice.type === 'error' ? 'rgba(220, 38, 38, 0.08)' : 'rgba(217, 119, 6, 0.08)',
+            color: stockNotice.type === 'error' ? 'var(--color-danger)' : '#b45309',
+            fontSize: 12,
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
+            <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>{stockNotice.message}</span>
+          </div>
+          {onDismissStockNotice && (
+            <button
+              type="button"
+              aria-label="Dismiss stock notice"
+              onClick={onDismissStockNotice}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'inherit', flexShrink: 0 }}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Cart Items */}
       <div style={{ flex: 1, minHeight: 120, overflowY: 'auto', padding: 'var(--spacing-16)', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {cart.length === 0 ? (
@@ -100,13 +147,17 @@ export const CartPanel: React.FC<CartPanelProps> = ({
         ) : (
           cart.map(item => {
             const prod = store.products.find(p => p.id === item.productId);
+            const available = getOutletStockQuantity(store.inventoryRecords, item.productId, outletId);
+            const atMaxStock = item.quantity >= available;
             const lineSubtotal = (item.unitPrice - (item.discountType === 'amount' ? item.discount : (item.unitPrice * (item.discount / 100)))) * item.quantity;
             return (
               <div key={item.productId} style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 14, borderBottom: '1px solid var(--color-border)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, color: 'var(--color-dark)', overflowWrap: 'anywhere' }}>{prod?.name}</div>
-                    <div style={{ fontSize: 12, color: 'var(--color-muted-text)', fontVariantNumeric: 'tabular-nums' }}>₹{item.unitPrice.toLocaleString()} each</div>
+                    <div style={{ fontSize: 12, color: 'var(--color-muted-text)', fontVariantNumeric: 'tabular-nums' }}>
+                      ₹{item.unitPrice.toLocaleString()} each • {available} in stock
+                    </div>
                   </div>
                   <div style={{ fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>₹{lineSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
@@ -114,7 +165,16 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                   <div className="vy-qty-stepper">
                     <button type="button" aria-label={`Decrease quantity of ${prod?.name}`} onClick={() => handleQtyChange(item.productId, item.quantity, -1)}><Minus size={14}/></button>
                     <span aria-live="polite">{item.quantity}</span>
-                    <button type="button" aria-label={`Increase quantity of ${prod?.name}`} onClick={() => handleQtyChange(item.productId, item.quantity, 1)}><Plus size={14}/></button>
+                    <button
+                      type="button"
+                      aria-label={`Increase quantity of ${prod?.name}`}
+                      disabled={atMaxStock}
+                      title={atMaxStock ? `Maximum stock reached (${available} in stock)` : 'Increase quantity'}
+                      style={atMaxStock ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
+                      onClick={() => handleQtyChange(item.productId, item.quantity, 1)}
+                    >
+                      <Plus size={14}/>
+                    </button>
                   </div>
                   <Button variant="danger-ghost" size="sm" onClick={() => onRemoveFromCart(item.productId)} aria-label={`Remove ${prod?.name} from cart`} title="Remove item">
                     <Trash2 size={16} />

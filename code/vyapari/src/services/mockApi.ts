@@ -1,5 +1,6 @@
 import { store } from './store';
 import { eventBus, Events } from './eventBus';
+import { getProductInventorySummary } from './selectors';
 import * as Types from '../types';
 
 /** Set `fast` while bulk-seeding so simulated latency is skipped. */
@@ -52,6 +53,7 @@ export const mockApi = {
     items: { productId: string; quantity: number; unitPrice: number }[];
     /** Set by the POS. 'credit' leaves the invoice unpaid; other methods record a Payment. */
     paymentMethod?: Types.Payment['method'] | 'credit';
+    paymentReference?: string;
   }) {
     await delay(350);
 
@@ -187,20 +189,24 @@ export const mockApi = {
       }
     }
 
-    // 4. Create LedgerEntry
-    const ledgerEntry: Types.LedgerEntry = {
-      id: generateId(),
-      businessId: payload.businessId,
-      outletId: payload.outletId,
-      amount: totalAmount,
-      type: 'credit',
-      sourceType: 'sale',
-      referenceId: sale.id,
-      description: `POS Sale #${sale.id.substring(0, 8)}${paymentMethod ? ` (${isCredit ? 'Credit' : paymentMethod.toUpperCase()})` : ''}`,
-      category: 'Sales',
-      createdAt: now
-    };
-    store.insert('ledgerEntries', ledgerEntry);
+    // 4. Create LedgerEntry when funds are collected (credit sales enter cash ledger upon settlement)
+    if (!isCredit) {
+      const methodLabel = paymentMethod ? paymentMethod.toUpperCase() : '';
+      const refSuffix = payload.paymentReference ? ` · Ref: ${payload.paymentReference}` : '';
+      const ledgerEntry: Types.LedgerEntry = {
+        id: generateId(),
+        businessId: payload.businessId,
+        outletId: payload.outletId,
+        amount: totalAmount,
+        type: 'credit',
+        sourceType: 'sale',
+        referenceId: sale.id,
+        description: `POS Sale ${invoice.invoiceNumber}${methodLabel ? ` (${methodLabel}${refSuffix})` : ''}`,
+        category: 'Sales',
+        createdAt: now
+      };
+      store.insert('ledgerEntries', ledgerEntry);
+    }
 
     // 5. Audit Events
     const auditEvent: Types.AuditEvent = {
@@ -210,7 +216,7 @@ export const mockApi = {
       entityType: 'Sale',
       entityId: sale.id,
       actorId: payload.cashierId,
-      details: `POS Sale ${invoice.invoiceNumber} — Rs. ${totalAmount.toLocaleString('en-IN')}`,
+      details: `POS Sale ${invoice.invoiceNumber} — Rs. ${totalAmount.toLocaleString('en-IN')}${isCredit ? ' (Credit / Unpaid)' : paymentMethod ? ` (${paymentMethod.toUpperCase()})` : ''}`,
       timestamp: now
     };
     store.insert('auditEvents', auditEvent);
@@ -235,7 +241,7 @@ export const mockApi = {
     await delay(100);
     const state = store.getState();
     const customer = state.customers.find(c => c.id === customerId);
-    const inventory = state.inventoryRecords.find(i => i.productId === productId);
+    const invSummary = getProductInventorySummary(state.inventoryRecords, productId);
 
     // Find all valid non-cancelled customer orders
     const customerOrders = state.orders.filter(o => o.customerId === customerId && o.status !== 'cancelled');
@@ -254,8 +260,8 @@ export const mockApi = {
       };
     }).sort((a, b) => a.date.getTime() - b.date.getTime());
 
-    const isOutOfStock = inventory ? inventory.quantity <= 0 : false;
-    const isLowStock = inventory ? inventory.quantity <= inventory.reorderLevel : false;
+    const isOutOfStock = invSummary.hasRecords ? invSummary.quantity <= 0 : false;
+    const isLowStock = invSummary.hasRecords ? invSummary.quantity <= invSummary.reorderLevel : false;
     const now = Date.now();
 
     let score = 50;
@@ -391,7 +397,7 @@ export const mockApi = {
     if (isOutOfStock) {
       factors.push('⚠️ Product is currently OUT OF STOCK in inventory (Quantity: 0).');
     } else if (isLowStock) {
-      factors.push(`⚠️ Product is low on stock (${inventory?.quantity} remaining, reorder level ${inventory?.reorderLevel}).`);
+      factors.push(`⚠️ Product is low on stock (${invSummary.quantity} remaining, reorder level ${invSummary.reorderLevel}).`);
     }
 
     // Preserve existing reviewed status if present
@@ -882,6 +888,23 @@ export const mockApi = {
         createdAt: now
       });
     }
+
+    // Initialize 0-stock records for sibling outlets during live product creation
+    if (!seedControl.fast) {
+      const siblingOutlets = store
+        .getState()
+        .outlets.filter(o => o.businessId === payload.businessId && o.id !== payload.outletId);
+      siblingOutlets.forEach(o => {
+        store.insert('inventoryRecords', {
+          id: generateId(),
+          productId: product.id,
+          outletId: o.id,
+          quantity: 0,
+          reorderLevel: payload.reorderLevel,
+          lastUpdated: now,
+        });
+      });
+    }
     
     return { product, inventory };
   },
@@ -892,11 +915,22 @@ export const mockApi = {
   async adjustStock(payload: { productId: string; outletId: string; change: number; reason: 'in' | 'out' | 'adjustment'; referenceId?: string }) {
     await delay(300);
     const state = store.getState();
-    const inv = state.inventoryRecords.find(r => r.productId === payload.productId && r.outletId === payload.outletId);
-    if (!inv) throw new Error('Inventory record not found');
-
-    const newQuantity = inv.quantity + payload.change;
     const now = new Date().toISOString();
+    let inv = state.inventoryRecords.find(r => r.productId === payload.productId && r.outletId === payload.outletId);
+    if (!inv) {
+      if (payload.change < 0) throw new Error('Inventory record not found');
+      inv = {
+        id: generateId(),
+        productId: payload.productId,
+        outletId: payload.outletId,
+        quantity: 0,
+        reorderLevel: 5,
+        lastUpdated: now,
+      };
+      store.insert('inventoryRecords', inv);
+    }
+
+    const newQuantity = Math.max(0, inv.quantity + payload.change);
 
     store.update('inventoryRecords', inv.id, { quantity: newQuantity, lastUpdated: now });
 
@@ -1206,9 +1240,11 @@ export const mockApi = {
     store.insert('payments', payment);
 
     // Record LedgerEntry
+    const linkedOrder = state.orders.find(o => o.id === invoice.orderId);
     const ledgerEntry: Types.LedgerEntry = {
       id: generateId(),
       businessId: 'b-1',
+      outletId: linkedOrder?.outletId,
       amount: paymentAmount,
       type: 'credit',
       sourceType: 'payment',

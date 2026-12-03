@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { useStore } from '../../../services/store';
+import { getOutletInventoryRecord } from '../../../services/selectors';
+import type { CartItem } from '../PosPage';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { Search, Camera } from 'lucide-react';
@@ -13,12 +15,19 @@ interface ProductGridProps {
   onOpenScanner: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   outletId: string;
+  cart: CartItem[];
 }
 
 export const ProductGrid: React.FC<ProductGridProps> = ({
-  searchQuery, setSearchQuery, categoryFilter, setCategoryFilter, onAdd, onOpenScanner, searchInputRef, outletId
+  searchQuery, setSearchQuery, categoryFilter, setCategoryFilter, onAdd, onOpenScanner, searchInputRef, outletId, cart
 }) => {
   const store = useStore();
+
+  const cartQtyMap = useMemo(() => {
+    const map = new Map<string, number>();
+    cart.forEach(item => map.set(item.productId, item.quantity));
+    return map;
+  }, [cart]);
 
   const categories = useMemo(() => {
     return Array.from(new Set(store.products.map(p => p.category)));
@@ -43,10 +52,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && filteredProducts.length > 0) {
       const p = filteredProducts[0];
-      const inv = store.inventoryRecords.find(r => r.productId === p.id && r.outletId === outletId);
-      if (inv && inv.quantity > 0) {
+      const inv = getOutletInventoryRecord(store.inventoryRecords, p.id, outletId);
+      const qty = inv?.quantity ?? 0;
+      const inCart = cartQtyMap.get(p.id) ?? 0;
+      if (qty > inCart) {
         onAdd(p.id, p.price);
         setSearchQuery(''); // clear after quick add
+      } else {
+        onAdd(p.id, p.price);
       }
     }
   };
@@ -102,16 +115,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       {/* Grid */}
       <div className="vy-product-grid">
         {filteredProducts.map(p => {
-          const inv = store.inventoryRecords.find(r => r.productId === p.id && r.outletId === outletId);
-          const qty = inv?.quantity || 0;
-          const isOOS = qty === 0;
+          const inv = getOutletInventoryRecord(store.inventoryRecords, p.id, outletId);
+          const qty = inv?.quantity ?? 0;
+          const inCart = cartQtyMap.get(p.id) ?? 0;
+          const isOOS = qty <= 0;
+          const isMaxInCart = !isOOS && inCart >= qty;
 
           return (
             <button 
               type="button"
               key={p.id}
               disabled={isOOS}
-              aria-label={`Add ${p.name} to cart, ₹${p.price.toLocaleString()}${isOOS ? ', out of stock' : ''}`}
+              aria-label={`Add ${p.name} to cart, ₹${p.price.toLocaleString()}${isOOS ? ', out of stock' : isMaxInCart ? ', maximum available in cart' : ''}`}
               onClick={() => { if (!isOOS) onAdd(p.id, p.price); }}
               className={`vy-product-card${isOOS ? ' vy-product-card--disabled' : ''}`}
             >
@@ -122,7 +137,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 </span>
               </div>
               <h3 className="vy-product-card__name" title={p.name}>{p.name}</h3>
-              <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--color-primary)', fontVariantNumeric: 'tabular-nums' }}>₹{p.price.toLocaleString()}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, width: '100%' }}>
+                <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--color-primary)', fontVariantNumeric: 'tabular-nums' }}>₹{p.price.toLocaleString()}</div>
+                {inCart > 0 && (
+                  <span style={{ fontSize: 11, fontWeight: 600, color: isMaxInCart ? 'var(--color-warning)' : 'var(--color-muted-text)' }}>
+                    {inCart} in cart{isMaxInCart ? ' (max)' : ''}
+                  </span>
+                )}
+              </div>
             </button>
           );
         })}

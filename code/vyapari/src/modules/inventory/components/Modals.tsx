@@ -5,8 +5,9 @@ import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { useStore } from '../../../services/store';
 import { mockApi } from '../../../services/mockApi';
+import { getOutletStockQuantity } from '../../../services/selectors';
 import { BarcodeScannerModal } from '../../scanner';
-import { Camera } from 'lucide-react';
+import { AlertCircle, Camera } from 'lucide-react';
 
 export const AddProductModal = ({ isOpen, onClose, businessId, outletId }: { isOpen: boolean; onClose: () => void; businessId: string; outletId: string }) => {
   const [formData, setFormData] = useState({
@@ -63,30 +64,179 @@ export const AddProductModal = ({ isOpen, onClose, businessId, outletId }: { isO
   );
 };
 
-export const AdjustStockModal = ({ isOpen, onClose, productId, outletId }: { isOpen: boolean; onClose: () => void; productId: string; outletId: string }) => {
-  const [change, setChange] = useState(0);
-  const [reason, setReason] = useState<'in' | 'out' | 'adjustment'>('adjustment');
+export const AdjustStockModal = ({
+  isOpen,
+  onClose,
+  productId,
+  outletId,
+  onAdjusted,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  productId: string;
+  outletId: string;
+  onAdjusted?: (summary: string) => void;
+}) => {
+  const store = useStore();
+  const product = store.products.find(p => p.id === productId);
+  const outlet = store.outlets.find(o => o.id === outletId);
+  const currentQty = getOutletStockQuantity(store.inventoryRecords, productId, outletId);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const [change, setChange] = useState<number>(0);
+  const [reason, setReason] = useState<'in' | 'out' | 'adjustment'>('adjustment');
+  const [step, setStep] = useState<'edit' | 'confirm'>('edit');
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const projectedQty = currentQty + change;
+
+  const handleRequestConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (change === 0) return;
+    if (change === 0) {
+      setErrorMsg('Please enter a non-zero quantity change.');
+      return;
+    }
+    if (projectedQty < 0) {
+      setErrorMsg(`Cannot reduce stock below 0 (current stock is ${currentQty}).`);
+      return;
+    }
+    setErrorMsg(null);
+    setStep('confirm');
+  };
+
+  const handleConfirmYes = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setErrorMsg(null);
     try {
-      await mockApi.adjustStock({ productId, outletId, change, reason });
+      const result = await mockApi.adjustStock({ productId, outletId, change, reason });
+      onAdjusted?.(
+        `Updated ${product?.name || 'product'} at ${outlet?.name || 'outlet'} to ${result.inventory.quantity} in stock.`
+      );
       onClose();
-    } catch (err: any) { alert(err.message); }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to adjust stock.');
+      setStep('edit');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Adjust Stock">
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Select value={reason} onChange={(e: any) => setReason(e.target.value as any)}>
-          <option value="adjustment">Correction (Misc)</option>
-          <option value="in">Purchase / Received</option>
-          <option value="out">Damage / Loss / Return</option>
-        </Select>
-        <Input type="number" placeholder="Quantity Change (e.g. -5 or 10)" required value={change || ''} onChange={(e: any) => setChange(Number(e.target.value))} />
-        <Button type="submit" style={{ backgroundColor: 'var(--color-primary)', color: 'white' }}>Confirm Adjustment</Button>
-      </form>
+      {step === 'edit' ? (
+        <form onSubmit={handleRequestConfirm} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--color-surface-sunken)',
+              border: '1px solid var(--color-border)',
+              fontSize: 13,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--color-dark)' }}>{product?.name || productId}</div>
+            <div style={{ color: 'var(--color-muted-text)' }}>
+              Outlet: <strong>{outlet?.name || outletId}</strong> • Current Stock: <strong>{currentQty}</strong>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Reason</label>
+            <Select value={reason} onChange={(e: any) => setReason(e.target.value as any)}>
+              <option value="adjustment">Correction (Misc)</option>
+              <option value="in">Purchase / Received</option>
+              <option value="out">Damage / Loss / Return</option>
+            </Select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+              Quantity Change (e.g. -5 or 10)
+            </label>
+            <Input
+              type="number"
+              placeholder="Quantity Change (e.g. -5 or 10)"
+              required
+              value={change || ''}
+              onChange={(e: any) => {
+                setChange(Number(e.target.value));
+                setErrorMsg(null);
+              }}
+            />
+          </div>
+
+          {change !== 0 && (
+            <div
+              style={{
+                fontSize: 13,
+                padding: '8px 12px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: projectedQty < 0 ? 'var(--color-danger-soft)' : 'var(--color-surface-sunken)',
+                color: projectedQty < 0 ? 'var(--color-danger)' : 'var(--color-text)',
+                display: 'flex',
+                justifyContent: 'space-between',
+              }}
+            >
+              <span>New Stock After Adjustment</span>
+              <strong>
+                {currentQty} → {projectedQty}
+              </strong>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-danger)' }}>
+              <AlertCircle size={14} /> {errorMsg}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Continue
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div
+            style={{
+              padding: 14,
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--color-warning-soft)',
+              border: '1px solid var(--color-warning)',
+              color: 'var(--color-dark)',
+              fontSize: 14,
+              lineHeight: 1.5,
+            }}
+          >
+            Are you sure you want to update stock for <strong>{product?.name}</strong> at{' '}
+            <strong>{outlet?.name}</strong> from <strong>{currentQty}</strong> to{' '}
+            <strong>{projectedQty}</strong> ({change > 0 ? `+${change}` : change})?
+          </div>
+
+          {errorMsg && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-danger)' }}>
+              <AlertCircle size={14} /> {errorMsg}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setStep('edit')} disabled={isSaving}>
+              No, Go Back
+            </Button>
+            <Button type="button" variant="primary" onClick={handleConfirmYes} disabled={isSaving}>
+              {isSaving ? 'Updating...' : 'Yes, Update Stock'}
+            </Button>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 };

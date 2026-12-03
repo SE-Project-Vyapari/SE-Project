@@ -11,17 +11,38 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const SESSION_STORAGE_KEY = 'vyapari_session_user_id';
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(SESSION_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
   const users = useStore(state => state.users);
 
   // Always resolve against live store.users so role updates propagate immediately
   const currentUser = sessionUserId ? users.find(u => u.id === sessionUserId) || null : null;
 
+  const persistSession = (userId: string | null) => {
+    setSessionUserId(userId);
+    try {
+      if (userId) {
+        sessionStorage.setItem(SESSION_STORAGE_KEY, userId);
+      } else {
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const login = (email: string) => {
     const user = store.getState().users.find(u => u.email === email);
     if (user) {
-      setSessionUserId(user.id);
+      persistSession(user.id);
     } else {
       alert('User not found in mock store');
     }
@@ -29,11 +50,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const loginAsDemo = () => {
     const demoUser = store.getState().users.find(u => u.id === 'u-1');
-    if (demoUser) setSessionUserId(demoUser.id);
+    if (demoUser) persistSession(demoUser.id);
   };
 
   const logout = () => {
-    setSessionUserId(null);
+    persistSession(null);
   };
 
   return (
