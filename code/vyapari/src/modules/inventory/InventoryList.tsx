@@ -5,13 +5,13 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Table } from '../../components/ui/Table';
 import { Select } from '../../components/ui/Select';
-import { Search, Plus, ArrowRightLeft, FileDown, Upload, Camera } from 'lucide-react';
+import { Search, Plus, ArrowRightLeft, FileDown, Upload, Camera, Store as StoreIcon } from 'lucide-react';
 import { AddProductModal, AdjustStockModal, TransferStockModal } from './components/Modals';
 import { BarcodeScannerModal } from '../scanner';
 import { mockApi } from '../../services/mockApi';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatINR } from '../../utils/format';
-import { getStockStatus } from '../../services/selectors';
+import { getOutletInventoryRecord, getStockStatus } from '../../services/selectors';
 
 const FILTER_PARAM_MAP: Record<string, string> = {
   low: 'Low Stock',
@@ -29,6 +29,7 @@ export const InventoryList = () => {
   
   const isStaff = currentUser?.role === 'cashier';
   const currentOutletId = currentUser?.outletId || store.outlets[0]?.id;
+  const activeOutlet = store.outlets.find(o => o.id === currentOutletId);
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -42,12 +43,13 @@ export const InventoryList = () => {
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [adjustProductId, setAdjustProductId] = useState<string | null>(null);
   const [transferProductId, setTransferProductId] = useState<string | null>(null);
+  const [stockFeedback, setStockFeedback] = useState<string | null>(null);
 
   const categories = useMemo(() => Array.from(new Set(store.products.map(p => p.category))), [store.products]);
 
   const inventoryData = useMemo(() => {
     return store.products.map(p => {
-      const inv = store.inventoryRecords.find(r => r.productId === p.id && r.outletId === currentOutletId);
+      const inv = getOutletInventoryRecord(store.inventoryRecords, p.id, currentOutletId || '');
       const qty = inv?.quantity || 0;
       const reorder = inv?.reorderLevel || 0;
       
@@ -104,7 +106,27 @@ export const InventoryList = () => {
   return (
     <div className="vy-page">
       <div className="vy-page-header">
-        <h1 className="vy-page-title">Inventory</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h1 className="vy-page-title">Inventory</h1>
+          {activeOutlet && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: '1px solid var(--color-border)',
+                backgroundColor: 'var(--color-surface)',
+                color: 'var(--color-muted-text)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              <StoreIcon size={13} /> {activeOutlet.name}
+            </span>
+          )}
+        </div>
         <div className="vy-actions">
           <Button onClick={() => navigate('/inventory/transfers')} style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-text)' }}>
             <ArrowRightLeft size={16} style={{ marginRight: 8 }} /> View Transfers
@@ -152,6 +174,32 @@ export const InventoryList = () => {
         <Button aria-label="Export inventory" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}><FileDown size={16} /></Button>
         <Button aria-label="Import inventory" style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}><Upload size={16} /></Button>
       </div>
+
+      {stockFeedback && (
+        <div
+          role="status"
+          style={{
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'var(--color-success-soft)',
+            color: 'var(--color-success)',
+            fontSize: 13,
+            fontWeight: 600,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>{stockFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setStockFeedback(null)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700 }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Desktop Table with Sticky Product Column */}
       <div className="desktop-table-only table-responsive-sticky card-base" style={{ padding: 0, overflow: 'hidden' }}>
@@ -221,7 +269,15 @@ export const InventoryList = () => {
           onManualFallback={(code) => setSearch(code)}
         />
       )}
-      {adjustProductId && <AdjustStockModal isOpen={true} onClose={() => setAdjustProductId(null)} productId={adjustProductId} outletId={currentOutletId!} />}
+      {adjustProductId && (
+        <AdjustStockModal
+          isOpen={true}
+          onClose={() => setAdjustProductId(null)}
+          productId={adjustProductId}
+          outletId={currentOutletId!}
+          onAdjusted={msg => setStockFeedback(msg)}
+        />
+      )}
       {transferProductId && <TransferStockModal isOpen={true} onClose={() => setTransferProductId(null)} productId={transferProductId} fromOutletId={currentOutletId!} />}
     </div>
   );

@@ -1,20 +1,60 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../services/store';
+import { useAuth } from '../../app-shell/auth/AuthContext';
+import { formatINR } from '../../utils/format';
 import { FinanceSummaryRow } from './components/FinanceSummaryRow';
 import { FinanceCharts, type TimelineDataPoint, type CategoryDataPoint } from './components/FinanceCharts';
 import { LedgerTable, type LedgerRowWithBalance } from './components/LedgerTable';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { AddIncomeModal } from './components/AddIncomeModal';
-import { ArrowUpRight, ArrowDownLeft, Calendar } from 'lucide-react';
+import { ArrowUpRight, ArrowDownLeft, Calendar, Store as StoreIcon, Wallet } from 'lucide-react';
 import styles from './styles/finance.module.css';
 
 type DatePreset = 'today' | '7d' | '30d' | 'thisMonth' | 'lastMonth' | 'thisFY' | 'custom';
 
 export const FinancePage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { currentUser } = useAuth();
   const store = useStore();
-  const { ledgerEntries, expenses, invoices } = store;
+  const activeOutletId = currentUser?.outletId;
+  const activeOutlet = store.outlets.find(o => o.id === activeOutletId);
+
+  const scopedOrders = useMemo(
+    () => (activeOutletId ? store.orders.filter(o => o.outletId === activeOutletId) : store.orders),
+    [store.orders, activeOutletId]
+  );
+  const scopedOrderIds = useMemo(() => new Set(scopedOrders.map(o => o.id)), [scopedOrders]);
+
+  const ledgerEntries = useMemo(
+    () =>
+      activeOutletId
+        ? store.ledgerEntries.filter(e => !e.outletId || e.outletId === activeOutletId)
+        : store.ledgerEntries,
+    [store.ledgerEntries, activeOutletId]
+  );
+  const expenses = useMemo(
+    () =>
+      activeOutletId
+        ? store.expenses.filter(e => e.outletId === activeOutletId)
+        : store.expenses,
+    [store.expenses, activeOutletId]
+  );
+  const invoices = useMemo(
+    () =>
+      activeOutletId
+        ? store.invoices.filter(i => scopedOrderIds.has(i.orderId))
+        : store.invoices,
+    [store.invoices, activeOutletId, scopedOrderIds]
+  );
+  const scopedInvoiceIds = useMemo(() => new Set(invoices.map(i => i.id)), [invoices]);
+  const payments = useMemo(
+    () =>
+      activeOutletId
+        ? store.payments.filter(p => scopedInvoiceIds.has(p.invoiceId))
+        : store.payments,
+    [store.payments, activeOutletId, scopedInvoiceIds]
+  );
 
   // Modals state
   const [showExpenseModal, setShowExpenseModal] = useState(searchParams.get('add') === 'true');
@@ -52,15 +92,18 @@ export const FinancePage: React.FC = () => {
       case '7d':
         start.setDate(now.getDate() - 7);
         start.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
         label = 'Last 7 Days';
         break;
       case '30d':
         start.setDate(now.getDate() - 30);
         start.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
         label = 'Last 30 Days';
         break;
       case 'thisMonth':
         start = new Date(now.getFullYear(), now.getMonth(), 1);
+        end.setHours(23, 59, 59, 999);
         label = 'This Month';
         break;
       case 'lastMonth':
@@ -139,12 +182,9 @@ export const FinancePage: React.FC = () => {
 
     inPeriod.forEach(entry => {
       if (entry.type === 'credit') {
-        // Sales and other income count towards revenue
-        if (entry.sourceType === 'sale' || entry.sourceType === 'income') {
+        // Sales and other income count towards revenue; settlement payments also increase cash position
+        if (entry.sourceType === 'sale' || entry.sourceType === 'income' || entry.sourceType === 'payment') {
           periodRevenue += entry.amount;
-        } else if (entry.sourceType === 'payment') {
-          // If invoice payments are recorded without duplicating sales
-          periodRevenue += 0;
         }
       } else if (entry.type === 'debit') {
         periodExpenses += entry.amount;
@@ -255,12 +295,45 @@ export const FinancePage: React.FC = () => {
       }));
   }, [allEntriesSortedWithBalance, startDate, endDate]);
 
+  // Collections by payment method in the active period
+  const paymentCollections = useMemo(() => {
+    const totals = { upi: 0, cash: 0, card: 0, bank_transfer: 0, total: 0, count: 0 };
+    payments.forEach(p => {
+      if (p.status !== 'success') return;
+      const t = new Date(p.createdAt).getTime();
+      if (t >= startDate.getTime() && t <= endDate.getTime()) {
+        totals[p.method] += p.amount;
+        totals.total += p.amount;
+        totals.count += 1;
+      }
+    });
+    return totals;
+  }, [payments, startDate, endDate]);
+
   return (
     <div className={styles.container}>
       {/* Header */}
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Finance & Accounting</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 className={styles.title}>Finance & Accounting</h1>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: '1px solid var(--color-border)',
+                backgroundColor: 'var(--color-surface)',
+                color: 'var(--color-muted-text)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              <StoreIcon size={13} /> {activeOutlet ? activeOutlet.name : 'All Outlets'}
+            </span>
+          </div>
           <p className={styles.subtitle}>
             Comprehensive P&L overview, cash flow analytics, and double-entry transaction ledger.
           </p>
@@ -356,6 +429,38 @@ export const FinancePage: React.FC = () => {
 
       {/* P&L Financial Summary Row */}
       <FinanceSummaryRow metrics={summaryMetrics} />
+
+      {/* Collections by Payment Method */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          padding: '12px 16px',
+          borderRadius: 'var(--radius-md)',
+          backgroundColor: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--color-dark)' }}>
+          <Wallet size={16} color="var(--color-primary)" />
+          <span>Payments Received ({dateRangeLabel})</span>
+          <span style={{ color: 'var(--color-success)' }} className="tabular-nums">
+            {formatINR(paymentCollections.total, { showDecimals: true })}
+          </span>
+          <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-muted-text)' }}>
+            ({paymentCollections.count} {paymentCollections.count === 1 ? 'payment' : 'payments'})
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
+          <span>UPI: <strong className="tabular-nums">{formatINR(paymentCollections.upi, { showDecimals: true })}</strong></span>
+          <span>Cash: <strong className="tabular-nums">{formatINR(paymentCollections.cash, { showDecimals: true })}</strong></span>
+          <span>Card: <strong className="tabular-nums">{formatINR(paymentCollections.card, { showDecimals: true })}</strong></span>
+          <span>Bank: <strong className="tabular-nums">{formatINR(paymentCollections.bank_transfer, { showDecimals: true })}</strong></span>
+        </div>
+      </div>
 
       {/* Financial Charts */}
       <FinanceCharts timelineData={timelineData} categoryData={categoryData} />

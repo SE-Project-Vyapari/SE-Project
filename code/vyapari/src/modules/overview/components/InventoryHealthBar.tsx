@@ -1,16 +1,22 @@
 import { useStore } from '../../../services/store';
+import { useAuth } from '../../../app-shell/auth/AuthContext';
 import { Card } from '../../../components/ui/Card';
 import { useNavigate } from 'react-router-dom';
 import { getStockStatus } from '../../../services/selectors';
 
 export const InventoryHealthBar = () => {
   const store = useStore();
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
+  const activeOutletId = currentUser?.outletId;
+  const records = activeOutletId
+    ? store.inventoryRecords.filter(i => i.outletId === activeOutletId)
+    : store.inventoryRecords;
 
-  const total = store.inventoryRecords.length;
-  const outOfStock = store.inventoryRecords.filter(i => getStockStatus(i.quantity, i.reorderLevel) === 'Out of Stock').length;
-  const critical = store.inventoryRecords.filter(i => getStockStatus(i.quantity, i.reorderLevel) === 'Critical').length;
-  const low = store.inventoryRecords.filter(i => getStockStatus(i.quantity, i.reorderLevel) === 'Low Stock').length;
+  const total = records.length;
+  const outOfStock = records.filter(i => getStockStatus(i.quantity, i.reorderLevel) === 'Out of Stock').length;
+  const critical = records.filter(i => getStockStatus(i.quantity, i.reorderLevel) === 'Critical').length;
+  const low = records.filter(i => getStockStatus(i.quantity, i.reorderLevel) === 'Low Stock').length;
   const healthy = total - outOfStock - critical - low;
 
   if (total === 0) return null;

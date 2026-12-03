@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { useStore } from '../../../services/store';
 import { mockApi } from '../../../services/mockApi';
+import { getOutletStockQuantity } from '../../../services/selectors';
 import { useAuth } from '../../../app-shell/auth/AuthContext';
 import { Plus, Trash2 } from 'lucide-react';
 
@@ -16,6 +17,12 @@ export const CreateOrderModal = ({ isOpen, onClose }: { isOpen: boolean; onClose
   const [outletId, setOutletId] = useState(currentUser?.outletId || store.outlets[0]?.id || '');
   const [items, setItems] = useState<{ productId: string; quantity: number; unitPrice: number }[]>([]);
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setOutletId(currentUser?.outletId || store.outlets[0]?.id || '');
+    }
+  }, [isOpen, currentUser?.outletId, store.outlets]);
 
   const handleAddItem = () => {
     setItems([...items, { productId: '', quantity: 1, unitPrice: 0 }]);
@@ -90,7 +97,10 @@ export const CreateOrderModal = ({ isOpen, onClose }: { isOpen: boolean; onClose
             <div key={index} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
               <Select value={item.productId} onChange={(e: any) => handleItemChange(index, 'productId', e.target.value)} required style={{ flex: 2 }}>
                 <option value="">Select Product...</option>
-                {store.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {store.products.map(p => {
+                  const qty = getOutletStockQuantity(store.inventoryRecords, p.id, outletId);
+                  return <option key={p.id} value={p.id}>{p.name} ({qty} in stock)</option>;
+                })}
               </Select>
               <Input type="number" placeholder="Qty" value={item.quantity || ''} onChange={(e: any) => handleItemChange(index, 'quantity', Number(e.target.value))} required style={{ width: 80 }} />
               <div style={{ width: 80, fontSize: 14, textAlign: 'right' }}>₹{(item.quantity * item.unitPrice).toFixed(2)}</div>
