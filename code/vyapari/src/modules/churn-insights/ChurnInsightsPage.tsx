@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../services/store';
 import { mockApi } from '../../services/mockApi';
+import { getProductInventorySummary } from '../../services/selectors';
 import type { ChurnScore } from '../../types';
 import { ChurnMetricsRow } from './components/ChurnMetricsRow';
 import { ChurnReviewDrawer } from './components/ChurnReviewDrawer';
@@ -315,8 +316,12 @@ export const ChurnInsightsPage: React.FC = () => {
               {filteredScores.map(score => {
                 const customer = customers.find(c => c.id === score.customerId);
                 const product = products.find(p => p.id === score.productId);
-                const inventory = inventoryRecords.find(i => i.productId === score.productId);
-                const isOutOfStock = inventory ? inventory.quantity <= 0 : false;
+                const invSummary = getProductInventorySummary(
+                  inventoryRecords,
+                  score.productId,
+                  outletFilter === 'all' ? undefined : outletFilter
+                );
+                const isOutOfStock = invSummary.hasRecords ? invSummary.quantity <= 0 : false;
 
                 let riskBadgeClass = styles.badgeLow;
                 let riskLabel = 'Low';
@@ -430,7 +435,15 @@ export const ChurnInsightsPage: React.FC = () => {
           churnScore={selectedScore}
           customer={customers.find(c => c.id === selectedScore.customerId)}
           product={products.find(p => p.id === selectedScore.productId)}
-          inventory={inventoryRecords.find(i => i.productId === selectedScore.productId)}
+          inventory={(() => {
+            const scopedOutletId = outletFilter === 'all' ? undefined : outletFilter;
+            const summary = getProductInventorySummary(inventoryRecords, selectedScore.productId, scopedOutletId);
+            const firstRec = inventoryRecords.find(
+              i => i.productId === selectedScore.productId && (!scopedOutletId || i.outletId === scopedOutletId)
+            );
+            if (!firstRec) return undefined;
+            return { ...firstRec, quantity: summary.quantity, reorderLevel: summary.reorderLevel };
+          })()}
           onClose={() => setSelectedScore(null)}
           onScoreUpdated={updated => {
             setSelectedScore(updated);

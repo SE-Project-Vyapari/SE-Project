@@ -592,6 +592,10 @@ a:focus-visible,
   }
 }
 
+.vy-print-only {
+  display: none;
+}
+
 @media print {
   html,
   body,
@@ -609,7 +613,12 @@ a:focus-visible,
 
   .app-sidebar,
   .app-sidebar-backdrop,
-  header {
+  header,
+  .vy-no-print {
     display: none !important;
+  }
+
+  .vy-print-only {
+    display: block !important;
   }
 }

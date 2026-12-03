@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../../services/store';
 import { mockApi, isInvoiceOverdue } from '../../services/mockApi';
+import { sendMessage } from '../../services/mockMessaging';
+import { buildInvoiceDocumentData, downloadInvoicePdf } from '../../utils/invoicePdf';
 import { ArrowLeft, Printer, Download, Send, CreditCard, X } from 'lucide-react';
 import styles from './styles/invoices.module.css';
 import { getGstRate } from '../../utils/gst';
@@ -118,14 +120,18 @@ export const InvoiceDetail: React.FC = () => {
     window.print();
   };
 
-  // Action: Download (Simulated PDF download via print)
+  // Action: Download real PDF file
   const handleDownload = () => {
-    alert('Opening print window. To download as PDF, please choose "Save as PDF" as your print destination.');
-    window.print();
+    const docData = buildInvoiceDocumentData(invoice.id, store);
+    if (!docData) {
+      alert('Unable to build invoice PDF.');
+      return;
+    }
+    downloadInvoicePdf(docData);
   };
 
-  // Action: Send WhatsApp mock
-  const handleSend = () => {
+  // Action: Send WhatsApp via messaging service
+  const handleSend = async () => {
     if (!customer) {
       alert('Walk-in Customer has no linked account or phone. Send action is disabled.');
       return;
@@ -134,7 +140,9 @@ export const InvoiceDetail: React.FC = () => {
       alert('Customer has no phone number listed. Send action is disabled.');
       return;
     }
-    alert(`Invoice ${invoice.invoiceNumber} has been successfully sent to ${customer.name} via WhatsApp on phone: ${customer.phone} (Simulated).`);
+    const msg = `Invoice ${invoice.invoiceNumber} for Rs. ${invoice.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Paid: Rs. ${(invoice.amountPaid || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}). Thank you for shopping with ${businessName}!`;
+    await sendMessage(customer, 'whatsapp', 'Invoice Copy', {}, msg);
+    alert(`Invoice ${invoice.invoiceNumber} has been sent to ${customer.name} (${customer.phone}).`);
   };
 
   // Action: Mark Paid submission
