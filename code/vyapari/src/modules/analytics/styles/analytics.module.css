@@ -543,3 +543,22 @@
 .tabButton:focus-visible, .actionButton:focus-visible, .resetBtn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 .headerActions { flex-wrap: wrap; }
+
+@media print {
+  .analyticsContainer {
+    display: block !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .headerActions,
+  .tabsNav {
+    display: none !important;
+  }
+
+  .filterBarCard,
+  .kpiCard {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

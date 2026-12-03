@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
+import { Modal } from '../../../components/ui/Modal';
 import { useStore } from '../../../services/store';
 import { sendMessage } from '../../../services/mockMessaging';
 import { buildInvoiceDocumentData, downloadInvoicePdf } from '../../../utils/invoicePdf';
@@ -53,9 +54,12 @@ export const SuccessScreen: React.FC<SuccessScreenProps> = ({ data, onReset }) =
   const [showWalkInInput, setShowWalkInInput] = useState(false);
   const [walkInContact, setWalkInContact] = useState('');
   const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [showInvoicePreview, setShowInvoicePreview] = useState(false);
 
   const handleViewInvoice = () => {
-    if (invoiceId) {
+    if (invoiceDoc) {
+      setShowInvoicePreview(true);
+    } else if (invoiceId) {
       navigate(`/invoices/${invoiceId}`);
     } else {
       navigate('/invoices');
@@ -299,6 +303,118 @@ export const SuccessScreen: React.FC<SuccessScreenProps> = ({ data, onReset }) =
           </Button>
         </div>
       </div>
+
+      {/* In-place Invoice Preview Modal (keeps user on Sale Completed screen) */}
+      {invoiceDoc && (
+        <div className="vy-no-print">
+          <Modal
+            isOpen={showInvoicePreview}
+            onClose={() => setShowInvoicePreview(false)}
+            title={`Tax Invoice — ${invoiceDoc.invoiceNumber}`}
+          >
+            <div style={{ maxHeight: '70vh', overflowY: 'auto', backgroundColor: '#fff', border: '1px solid var(--color-border)', borderRadius: 8, padding: 20, fontFamily: 'sans-serif', color: '#111' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #222', paddingBottom: 12, marginBottom: 16 }}>
+                <div>
+                  <h2 style={{ margin: '0 0 4px 0', fontSize: 18 }}>{invoiceDoc.businessName}</h2>
+                  <div style={{ fontSize: 12 }}>Outlet: {invoiceDoc.outletName}</div>
+                  {invoiceDoc.outletAddress && <div style={{ fontSize: 12 }}>{invoiceDoc.outletAddress}</div>}
+                  <div style={{ fontSize: 12, marginTop: 4 }}>GSTIN: {invoiceDoc.gstin}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <h1 style={{ margin: '0 0 4px 0', fontSize: 18 }}>TAX INVOICE</h1>
+                  <div style={{ fontSize: 12 }}><strong>Invoice #:</strong> {invoiceDoc.invoiceNumber}</div>
+                  <div style={{ fontSize: 12 }}>
+                    <strong>Date:</strong> {new Date(invoiceDoc.createdAt).toLocaleString('en-IN')}
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>
+                    Status: {invoiceDoc.status.toUpperCase()}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16, fontSize: 12, flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <strong>Bill To:</strong> {invoiceDoc.customerName}
+                  {invoiceDoc.customerPhone ? ` (${invoiceDoc.customerPhone})` : ''}
+                </div>
+                <div>
+                  <strong>Payment:</strong> {invoiceDoc.paymentMethodLabel}
+                  {data.paymentReference ? ` • Ref: ${data.paymentReference}` : ''}
+                </div>
+              </div>
+
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 16 }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #333', textAlign: 'left' }}>
+                    <th style={{ padding: '6px 4px' }}>#</th>
+                    <th style={{ padding: '6px 4px' }}>Product</th>
+                    <th style={{ padding: '6px 4px' }}>HSN</th>
+                    <th style={{ padding: '6px 4px', textAlign: 'right' }}>Qty</th>
+                    <th style={{ padding: '6px 4px', textAlign: 'right' }}>GST</th>
+                    <th style={{ padding: '6px 4px', textAlign: 'right' }}>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoiceDoc.items.map(item => (
+                    <tr key={item.serial} style={{ borderBottom: '1px solid #ddd' }}>
+                      <td style={{ padding: '6px 4px' }}>{item.serial}</td>
+                      <td style={{ padding: '6px 4px' }}>{item.description}</td>
+                      <td style={{ padding: '6px 4px' }}>{item.hsnCode}</td>
+                      <td style={{ padding: '6px 4px', textAlign: 'right' }}>{item.quantity}</td>
+                      <td style={{ padding: '6px 4px', textAlign: 'right' }}>{item.gstRate}%</td>
+                      <td style={{ padding: '6px 4px', textAlign: 'right' }}>{formatINR(item.total, { showDecimals: true })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ width: 250, fontSize: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span>Subtotal (Excl. GST)</span>
+                    <span>{formatINR(invoiceDoc.subtotalExclusive, { showDecimals: true })}</span>
+                  </div>
+                  {Object.entries(invoiceDoc.gstGroups).map(([rate, g]) => (
+                    <div key={rate} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <span>GST ({rate}%)</span>
+                      <span>{formatINR(g.cgst + g.sgst, { showDecimals: true })}</span>
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 14, borderTop: '1px solid #333', paddingTop: 6, marginTop: 6 }}>
+                    <span>Grand Total</span>
+                    <span>{formatINR(invoiceDoc.grandTotal, { showDecimals: true })}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+                    <span>Amount Paid</span>
+                    <span>{formatINR(invoiceDoc.amountPaid, { showDecimals: true })}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+                    <span>Balance Due</span>
+                    <span>{formatINR(invoiceDoc.balanceDue, { showDecimals: true })}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+              <Button
+                type="button"
+                onClick={handlePrint}
+                style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+              >
+                <Printer size={15} style={{ marginRight: 6 }} /> Print
+              </Button>
+              <Button
+                type="button"
+                onClick={handleDownloadPdf}
+                variant="primary"
+              >
+                <Download size={15} style={{ marginRight: 6 }} /> Download PDF
+              </Button>
+            </div>
+          </Modal>
+        </div>
+      )}
 
       {/* Printable Tax Invoice Sheet (hidden on screen, rendered when printing) */}
       {invoiceDoc && (

@@ -498,13 +498,14 @@
 
 /* Print styles */
 @media print {
-  body * {
+  :global(body.vy-printing-payslip) * {
     visibility: hidden;
   }
-  .payslipSheet, .payslipSheet * {
+  :global(body.vy-printing-payslip) .payslipSheet,
+  :global(body.vy-printing-payslip) .payslipSheet * {
     visibility: visible;
   }
-  .payslipSheet {
+  :global(body.vy-printing-payslip) .payslipSheet {
     position: absolute;
     left: 0;
     top: 0;
