@@ -165,19 +165,19 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({
               <div>
                 <div className={styles.payslipMetaRow}>
                   <span className={styles.payslipMetaLabel}>Bank Account No:</span>
-                  <span className={styles.payslipMetaValue}>{employee?.bankDetails?.accountNo || '918273645100'}</span>
+                  <span className={styles.payslipMetaValue}>{employee?.bankDetails?.accountNo || '—'}</span>
                 </div>
                 <div className={styles.payslipMetaRow}>
                   <span className={styles.payslipMetaLabel}>Bank & Branch:</span>
-                  <span className={styles.payslipMetaValue}>{employee?.bankDetails?.bankName || 'HDFC Bank'}</span>
+                  <span className={styles.payslipMetaValue}>{employee?.bankDetails?.bankName || '—'}</span>
                 </div>
                 <div className={styles.payslipMetaRow}>
                   <span className={styles.payslipMetaLabel}>IFSC Code:</span>
-                  <span className={styles.payslipMetaValue}>{employee?.bankDetails?.ifsc || 'HDFC0001234'}</span>
+                  <span className={styles.payslipMetaValue}>{employee?.bankDetails?.ifsc || '—'}</span>
                 </div>
                 <div className={styles.payslipMetaRow}>
                   <span className={styles.payslipMetaLabel}>PAN Number:</span>
-                  <span className={styles.payslipMetaValue}>{employee?.panNumber || 'ABCDE1234F'}</span>
+                  <span className={styles.payslipMetaValue}>{employee?.panNumber || '—'}</span>
                 </div>
                 <div className={styles.payslipMetaRow}>
                   <span className={styles.payslipMetaLabel}>Days Worked / Total:</span>
